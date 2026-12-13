@@ -1,5 +1,7 @@
 # 作业三：工程心理学学习智能体「小葵花」
 
+> 公开链接：https://bnu-engpsy-fall26.github.io/ZhanHengJing202411061056/
+
 > 项目码：E6UBUZ（公开）。下载密钥、任何 API key 都不在前端代码里。
 
 ## 1. 定义（DEFINE）
