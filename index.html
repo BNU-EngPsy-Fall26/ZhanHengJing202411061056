@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小葵花 · 工程心理学学习助手</title>
+<style>
+  :root {
+    --sun:#D9B863; --sun-soft:#F4E6BC; --sun-deep:#A88738;
+    --cream:#FFFDF7; --paper:#FFFFFF; --ink:#4A4230; --muted:#9A9279;
+    --line:#EDE4CC; --brown:#7A6535; --red:#C0705E;
+    --sky:#7FA7C4; --sky-soft:#DCEBF3; --sky-deep:#5C87A8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    color: var(--ink); background: var(--cream); min-height: 100vh;
+  }
+  textarea, input, button { font-family: inherit; }
+
+  /* 顶栏：温柔低饱和黄 + 灰白剪影 logo */
+  header {
+    background: linear-gradient(100deg, #F2E4BC, #E8D39A 55%, #DFC888);
+    color: #6B5A2E; padding: 11px 22px; display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 1px 10px rgba(168,135,56,.12); position: relative; z-index: 5;
+  }
+  header .logo { width: 40px; height: 40px; flex: none; object-fit: contain;
+    filter: drop-shadow(0 1px 1px rgba(107,90,46,.18)); }
+  header h1 { font-size: 18px; margin: 0; flex: 1; letter-spacing: .5px; font-weight: 600; }
+  header h1 small { font-size: 12px; font-weight: 400; opacity: .78; margin-left: 8px; }
+  header button { background: rgba(255,255,255,.62); color: #6B5A2E; border: 1px solid rgba(122,101,53,.2);
+    border-radius: 16px; padding: 6px 14px; cursor: pointer; font: inherit; font-size: 13px; }
+  header button:hover { background: #fff; }
+
+  .notice { background: var(--sun-soft); border-left: 3px solid var(--sun); margin: 12px auto 0;
+    max-width: 820px; padding: 7px 12px; font-size: 12px; color: #887746; border-radius: 0 8px 8px 0; }
+
+  /* 角落水彩装饰：左下 + 右上镜像，半透明垫底，不挡交互 */
+  .decor { position: fixed; z-index: 1; pointer-events: none; opacity: .3; user-select: none; }
+  .decor img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .decor.left { left: -34px; bottom: 104px; width: 300px; height: 254px; }
+  .decor.right { right: -30px; top: 96px; width: 260px; height: 220px; transform: rotate(180deg); }
+
+  /* 对话区 */
+  #log { max-width: 820px; margin: 0 auto; padding: 14px 16px 180px; position: relative; z-index: 2; }
+  .msg { margin: 12px 0; padding: 10px 15px; border-radius: 16px; line-height: 1.68; max-width: 86%; position: relative; }
+  .user { background: #EEDDAE; color: #4A4230; margin-left: auto; border-bottom-right-radius: 4px; }
+  .bot { background: var(--paper); border: 1px solid var(--line); border-bottom-left-radius: 4px;
+    box-shadow: 0 2px 10px rgba(168,135,56,.06); }
+  .bot::before { content: ""; position: absolute; left: -1px; top: 14px; width: 3px; height: 22px;
+    background: var(--sun); border-radius: 4px; }
+  .err { background: #FBEDEA; color: var(--red); border: 1px solid #EFCDC6; }
+  .meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -2px;
+    background: var(--sun-deep); animation: blink .8s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* 追问按钮 */
+  .followups { margin-top: 10px; padding-top: 9px; border-top: 1px dashed var(--line);
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .followups .fu-label { font-size: 12px; color: var(--muted); }
+  .followups button { background: #FFFDF6; border: 1px solid var(--sun); color: var(--brown);
+    border-radius: 14px; padding: 5px 12px; cursor: pointer; font: inherit; font-size: 13px; text-align: left; }
+  .followups button:hover { background: var(--sun-soft); }
+
+  /* 输入区：透明底，只有圆角输入框本身 */
+  form { position: fixed; bottom: 0; left: 0; right: 0; z-index: 3;
+    background: transparent; padding: 8px 16px 14px; }
+  .composer { max-width: 820px; margin: 0 auto; }
+  .row { display: flex; gap: 8px; align-items: center; background: var(--paper);
+    border: 1.5px solid var(--line); border-radius: 22px; padding: 7px 8px 7px 16px;
+    box-shadow: 0 6px 22px rgba(168,135,56,.10); }
+  .row:focus-within { border-color: var(--sun); }
+  textarea { flex: 1; resize: none; height: 40px; padding: 9px 2px; font: inherit; border: 0;
+    outline: none; background: transparent; color: var(--ink); line-height: 1.4; }
+  textarea::placeholder { color: #B7AC8E; }
+  #send {
+    position: relative; width: 48px; height: 48px; flex: none; border: 0; padding: 0;
+    border-radius: 50%; cursor: pointer; transition: transform .12s;
+    background: linear-gradient(145deg, #E3C170, #D2AB52);
+    box-shadow: 0 3px 10px rgba(168,135,56,.3);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #send:hover { transform: translateY(-2px); }
+  #send:disabled { opacity: .5; cursor: wait; transform: none; }
+  #send .send-icon { width: 24px; height: 24px; display: block; }
+  .examples { max-width: 820px; margin: 8px auto 0; font-size: 13px; color: var(--muted); text-align: center; }
+  .examples button { margin: 2px; background: #FAF3DE; border: 1px solid var(--line);
+    color: var(--brown); border-radius: 14px; padding: 4px 11px; cursor: pointer; font: inherit; font-size: 13px; }
+  .examples button:hover { background: var(--sun-soft); }
+
+  /* ===== 起始页 ===== */
+  #landing { position: fixed; inset: 0; z-index: 15; overflow-y: auto;
+    background: linear-gradient(180deg, #FBF4DC 0%, #FDF9EC 45%, #F2F7F2 100%); }
+  #landing.hide { display: none; }
+  /* 起始页显示时，藏掉主界面其余部分 */
+  body.at-home header, body.at-home .notice, body.at-home .decor,
+  body.at-home #log, body.at-home form { display: none; }
+  .land-wrap { max-width: 1080px; margin: 0 auto; min-height: 100vh; padding: 30px 24px 40px;
+    display: flex; flex-direction: column; }
+  .land-top { display: flex; justify-content: flex-end; }
+  .home-hint { background: rgba(255,255,255,.7); border: 1px solid var(--line); color: #887746;
+    border-radius: 16px; padding: 6px 14px; font-size: 12px; }
+  .land-main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+    align-items: center; padding-top: 10px; }
+  .land-copy h1 { font-size: clamp(30px, 5vw, 52px); margin: 0 0 6px; line-height: 1.15;
+    color: var(--sun-deep); letter-spacing: 1px; }
+  .land-copy h1 .leaf { color: #7A9E5B; }
+  .land-copy .slogan { font-size: clamp(14px, 2vw, 18px); color: #8A7B55; margin: 0 0 26px; }
+  .land-copy .slogan b { color: var(--sky-deep); }
+  .land-cards { display: flex; flex-direction: column; gap: 14px; max-width: 360px; }
+  .land-card { display: flex; align-items: center; gap: 14px; text-align: left; cursor: pointer;
+    background: var(--paper); border: 2px solid var(--line); border-radius: 18px;
+    padding: 14px 18px; box-shadow: 0 6px 20px rgba(168,135,56,.10); transition: .15s;
+    font: inherit; color: var(--ink); width: 100%; }
+  .land-card:hover { transform: translateY(-3px); border-color: var(--sun);
+    box-shadow: 0 10px 26px rgba(168,135,56,.18); }
+  .land-card .ico { width: 54px; height: 54px; flex: none; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center; font-size: 28px; }
+  .land-card.ask .ico { background: var(--sun-soft); }
+  .land-card.book .ico { background: var(--sky-soft); }
+  .land-card .txt b { display: block; font-size: 17px; margin-bottom: 2px; }
+  .land-card .txt span { font-size: 12px; color: var(--muted); }
+  .land-card .arrow { margin-left: auto; color: var(--sun-deep); font-size: 20px; }
+  .land-figure { position: relative; display: flex; align-items: center; justify-content: center; min-height: 360px; }
+  .land-sun { position: absolute; top: 6%; right: 8%; width: 150px; height: 150px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(244,230,188,.9), rgba(244,230,188,0) 70%); }
+  .land-cloud { position: absolute; background: rgba(255,255,255,.85); border-radius: 60px;
+    filter: drop-shadow(0 4px 10px rgba(127,167,196,.15)); }
+  .land-cloud::before, .land-cloud::after { content: ""; position: absolute; background: inherit; border-radius: 50%; }
+  .land-cloud.c1 { width: 110px; height: 30px; top: 14%; left: 6%; }
+  .land-cloud.c1::before { width: 48px; height: 48px; top: -22px; left: 16px; }
+  .land-cloud.c1::after { width: 36px; height: 36px; top: -14px; left: 54px; }
+  .land-cloud.c2 { width: 84px; height: 24px; top: 30%; right: 4%; }
+  .land-cloud.c2::before { width: 36px; height: 36px; top: -18px; left: 12px; }
+  .land-cloud.c2::after { width: 28px; height: 28px; top: -11px; left: 42px; }
+  .land-mascot { width: min(320px, 90%); position: relative; z-index: 1;
+    filter: drop-shadow(0 14px 22px rgba(168,135,56,.20)); animation: bob 4s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+  .land-grass { position: absolute; bottom: 4%; left: -5%; right: -5%; height: 90px; z-index: 0;
+    background: linear-gradient(180deg, #CFE0B4, #BED39C); border-radius: 50% 50% 0 0 / 40px 40px 0 0; }
+  .land-flower { position: absolute; z-index: 1; opacity: .8; }
+  .land-flower.a { width: 90px; bottom: 6%; left: -2%; transform: rotate(-12deg); }
+  .land-flower.b { width: 110px; top: 8%; right: 0; transform: rotate(160deg); opacity: .5; }
+  .land-foot { text-align: center; font-size: 12px; color: var(--muted); padding-top: 8px; }
+
+  /* 知识手册弹窗 */
+  .hb-mask { position: fixed; inset: 0; background: rgba(74,66,48,.42); z-index: 20;
+    display: none; align-items: center; justify-content: center; padding: 20px; }
+  .hb-mask.open { display: flex; }
+  .hb-panel { background: var(--cream); border-radius: 18px; width: min(860px, 100%);
+    max-height: 86vh; display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 20px 60px rgba(74,66,48,.28); border: 1px solid var(--line); }
+  .hb-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px;
+    background: linear-gradient(100deg, #F2E4BC, #E8D39A); border-bottom: 1px solid var(--line); }
+  .hb-head h2 { margin: 0; font-size: 16px; font-weight: 600; color: #6B5A2E; flex: 1; }
+  .hb-head p { margin: 0; font-size: 12px; color: #887746; }
+  .hb-close { background: rgba(255,255,255,.6); border: 1px solid rgba(122,101,53,.2);
+    border-radius: 50%; width: 32px; height: 32px; cursor: pointer; font-size: 18px;
+    color: #6B5A2E; line-height: 1; flex: none; }
+  .hb-close:hover { background: #fff; }
+  .hb-tabs { display: flex; gap: 6px; padding: 12px 20px; overflow-x: auto;
+    border-bottom: 1px solid var(--line); background: var(--paper); flex: none; }
+  .hb-tabs button { flex: none; background: #FAF3DE; border: 1px solid var(--line);
+    color: var(--brown); border-radius: 14px; padding: 5px 12px; cursor: pointer;
+    font: inherit; font-size: 13px; white-space: nowrap; }
+  .hb-tabs button:hover { background: var(--sun-soft); }
+  .hb-tabs button.on { background: var(--sun); color: #4A4230; border-color: var(--sun-deep); font-weight: 600; }
+  .hb-body { padding: 18px 22px 26px; overflow-y: auto; line-height: 1.75; }
+  .hb-body h3 { margin: 0 0 12px; font-size: 17px; color: var(--brown); }
+  .hb-sec { margin: 0 0 16px; }
+  .hb-sec .hb-sec-title { display: flex; align-items: center; gap: 7px; font-size: 14px;
+    font-weight: 600; color: var(--sky-deep); margin: 0 0 7px; }
+  .hb-sec .hb-sec-title::before { content: ""; width: 4px; height: 15px; border-radius: 3px;
+    background: var(--sky); }
+  .hb-sec.intro .hb-sec-title { color: var(--sun-deep); }
+  .hb-sec.intro .hb-sec-title::before { background: var(--sun); }
+  .hb-sec p { margin: 0; font-size: 14px; line-height: 1.85; }
+  .hb-sec ul { margin: 0; padding-left: 20px; }
+  .hb-sec li { margin: 7px 0; font-size: 14px; line-height: 1.7; }
+  .hb-scenes { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hb-scenes span { background: var(--sky-soft); color: var(--sky-deep); border-radius: 12px;
+    padding: 6px 12px; font-size: 13px; }
+  .hb-empty { color: var(--muted); font-size: 14px; }
+
+  @media (max-width: 560px) {
+    header h1 small { display: none; }
+    .msg { max-width: 92%; }
+    .decor.left { width: 200px; height: 170px; bottom: 96px; }
+    .decor.right { width: 170px; height: 144px; top: 90px; }
+    .hb-mask { padding: 8px; }
+    .hb-head p { display: none; }
+    .hb-tabs { padding: 10px 12px; }
+    .hb-body { padding: 14px 16px 22px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 起始页：先选"问问题"还是"查知识点" -->
+<div id="landing">
+  <div class="land-wrap">
+    <div class="land-top"><span class="home-hint">🌱 欢迎来到小葵花的向日葵田</span></div>
+    <div class="land-main">
+      <div class="land-copy">
+        <h1>小葵花<span class="leaf">课堂</span> ✿</h1>
+        <p class="slogan">和小葵花一起，<b>发现生活里的工程心理学</b>。</p>
+        <div class="land-cards">
+          <button class="land-card ask" type="button" id="landAsk">
+            <span class="ico">🌻</span>
+            <span class="txt"><b>问问小葵花</b><span>有困惑？直接问，它会剥开讲给你听</span></span>
+            <span class="arrow">›</span>
+          </button>
+          <button class="land-card book" type="button" id="landBook">
+            <span class="ico">📖</span>
+            <span class="txt"><b>知识目录</b><span>按周翻十章知识手册，自己慢慢看</span></span>
+            <span class="arrow">›</span>
+          </button>
+        </div>
+      </div>
+      <div class="land-figure">
+        <div class="land-sun"></div>
+        <div class="land-cloud c1"></div>
+        <div class="land-cloud c2"></div>
+        <div class="land-grass"></div>
+        <img class="land-flower a" src="assets/decor-flower.png" alt="">
+        <img class="land-flower b" src="assets/decor-flower.png" alt="">
+        <img class="land-mascot" src="assets/mascot-flower.png" alt="小葵花">
+      </div>
+    </div>
+    <div class="land-foot">对话会记录在课程服务器上用于作业评估 · 请勿输入姓名、学号等个人信息</div>
+  </div>
+</div>
+
+<header>
+  <img class="logo" src="assets/logo-sunflower-dark.png" alt="小葵花">
+  <h1>小葵花 <small>工程心理学 · 陪你晒太阳学知识</small></h1>
+  <button id="hbOpen" type="button">知识手册</button>
+  <button id="reset" type="button">新对话</button>
+  <button id="home" type="button">首页</button>
+</header>
+
+<div class="notice">对话会记录在课程服务器上，用于作业评估。请不要输入姓名、学号等个人信息。回答由 AI 生成，可能出错，请对照课件核实。</div>
+
+<div class="decor left" aria-hidden="true"><img src="assets/decor-flower.png" alt=""></div>
+<div class="decor right" aria-hidden="true"><img src="assets/decor-flower.png" alt=""></div>
+
+<div id="log"></div>
+
+<!-- 知识手册弹窗：内容读 agent.js 的 KNOWLEDGE，按周切换 -->
+<div id="hbMask" class="hb-mask">
+  <div class="hb-panel" role="dialog" aria-modal="true" aria-label="每周知识手册">
+    <div class="hb-head">
+      <h2>每周知识手册</h2>
+      <p>十周核心概念 · 点击周次查看</p>
+      <button id="hbClose" class="hb-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div id="hbTabs" class="hb-tabs"></div>
+    <div id="hbBody" class="hb-body"></div>
+  </div>
+</div>
+
+<form id="f">
+  <div class="composer">
+    <div class="row">
+      <textarea id="q" placeholder="问一个工程心理学的问题，如：为什么开着免提打电话还是危险？（Enter 发送，Shift+Enter 换行）"></textarea>
+      <button id="send" type="submit" title="发送">
+        <svg class="send-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.5 21 12 3 3.5 3 10l12 2-12 2z" fill="#fff"/></svg>
+      </button>
+    </div>
+    <div class="examples">试试：<button type="button">什么是信号检测论？</button><button type="button">为什么 ICU 的报警会被忽视？</button></div>
+  </div>
+</form>
+
+<script src="config.js"></script>
+<script src="agent.js"></script>
+<script src="chat.js"></script>
+<script>
+  const log = document.getElementById('log'), q = document.getElementById('q'), send = document.getElementById('send');
+  let messages = [], session = newSession();
+
+  function add(cls, html, meta) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + cls;
+    d.innerHTML = html + (meta ? '<div class="meta">' + meta + '</div>' : '');
+    log.appendChild(d); d.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    return d;
+  }
+
+  async function ask(text) {
+    text = text.trim();
+    if (!text) return;
+    messages.push({ role: 'user', content: text });
+    add('user', renderReply(text));
+    const musings = ['向阳而生…', '这个点很葵花…', '晒晒太阳就想通了…'];
+    const wait = add('bot', musings[Math.floor(Math.random() * musings.length)]);  // 系统状态可见 + 人设口头禅
+    send.disabled = true;
+    try {
+      const r = await askAgent(messages, { session });
+      messages.push({ role: 'assistant', content: r.reply });
+      const parts = splitFollowups(r.reply);
+      const full = parts.body;
+      // 边打边按最终格式渲染：末尾未闭合的 ** 或 ` 先藏起来，避免打字时闪出裸标记
+      const renderSoFar = (s) => {
+        let t = s;
+        if (((t.match(/\*\*/g) || []).length % 2) === 1) {
+          const p = t.lastIndexOf('**'); if (p >= 0) t = t.slice(0, p);
+        }
+        if (((t.match(/`/g) || []).length % 2) === 1) {
+          const p = t.lastIndexOf('`'); if (p >= 0) t = t.slice(0, p);
+        }
+        return renderReply(t);
+      };
+
+      // 打字机：正文逐字出现，每一步都套用最终排版（粗体/换行实时生效）
+      await new Promise((resolve) => {
+        let i = 0, timer = null, done = false;
+        const finish = () => {
+          if (done) return;
+          done = true; if (timer) clearInterval(timer);
+          let html = renderReply(full);
+          if (parts.followups.length) {
+            html += '<div class="followups"><div class="fu-label">还可以这样问（点击直接发送）</div>';
+            parts.followups.forEach((q) => { html += '<button type="button" class="fu-btn">' + renderReply(q) + '</button>'; });
+            html += '</div>';
+          }
+          html += '<div class="meta">用时 ' + (r.latency_ms / 1000).toFixed(1) + ' 秒 · 今天还可提问 ' + r.quota.calls_left + ' 次</div>';
+          wait.innerHTML = html;
+          wait.onclick = null;
+          wait.querySelectorAll('.fu-btn').forEach((b) => b.onclick = () => {
+            if (send.disabled) return;
+            ask(b.textContent.trim());
+          });
+          resolve();
+        };
+        wait.onclick = finish;   // 点一下跳过打字，直接看全文
+        if (!full) { finish(); return; }
+        timer = setInterval(() => {
+          i += 2;                                  // 每帧多打几个字，控制整体节奏
+          if (i >= full.length) { finish(); return; }
+          wait.innerHTML = renderSoFar(full.slice(0, i)) + '<span class="caret"></span>';
+          log.scrollTop = log.scrollHeight;        // 跟住底部
+        }, 16);
+      });
+    } catch (e) {
+      messages.pop();                              // 失败的提问不留在记忆里，方便重试
+      wait.className = 'msg err';
+      wait.textContent = '出错了：' + e.message;
+    } finally {
+      send.disabled = false; q.focus();
+    }
+  }
+
+  document.getElementById('f').onsubmit = (e) => { e.preventDefault(); const t = q.value; q.value = ''; ask(t); };
+  q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); document.getElementById('f').requestSubmit(); } });
+  document.querySelectorAll('.examples button').forEach((b) => b.onclick = () => ask(b.textContent));
+  document.getElementById('reset').onclick = () => { messages = []; session = newSession(); log.innerHTML = ''; };
+  if (CONFIG.PROJECT === 'ABC234') add('err', '请先在 config.js 里把 PROJECT 改成你在 /hw3 页面得到的项目码。');
+
+  // ===== 知识手册弹窗 =====
+  // 数据源是 agent.js 的 KNOWLEDGE（同一份，改知识卡不用改前端）
+  const hbMask = document.getElementById('hbMask');
+  const hbTabs = document.getElementById('hbTabs');
+  const hbBody = document.getElementById('hbBody');
+
+  // 展示数据来自 agent.js 的 HANDBOOK（三段式：概括 / 知识点概要 / 应用场景）
+  const handbook = Array.isArray(window.HANDBOOK) ? window.HANDBOOK.slice() : [];
+
+  function showHandbook(i) {
+    const c = handbook[i];
+    if (!c) return;
+    hbTabs.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', i === j));
+    let html = '<h3>' + renderReply(c.week + ' · ' + c.title) + '</h3>';
+    // 第一段：本章概括
+    html += '<section class="hb-sec intro"><div class="hb-sec-title">本章讲了什么</div><p>'
+      + renderReply(c.intro || '') + '</p></section>';
+    // 第二段：知识点概要
+    html += '<section class="hb-sec"><div class="hb-sec-title">知识点概要</div><ul>';
+    (c.points || []).forEach((p) => { html += '<li>' + renderReply(p) + '</li>'; });
+    html += '</ul></section>';
+    // 第三段：应用场景
+    html += '<section class="hb-sec"><div class="hb-sec-title">生活里的应用</div><div class="hb-scenes">';
+    (c.scenes || []).forEach((s) => { html += '<span>' + renderReply(s) + '</span>'; });
+    html += '</div></section>';
+    hbBody.innerHTML = html;
+    hbBody.scrollTop = 0;
+  }
+
+  handbook.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = c.week;
+    b.onclick = () => showHandbook(i);
+    hbTabs.appendChild(b);
+  });
+  if (handbook.length) showHandbook(0);
+
+  function openHandbook() { if (handbook.length) hbMask.classList.add('open'); }
+  function closeHandbook() { hbMask.classList.remove('open'); }
+  document.getElementById('hbOpen').onclick = openHandbook;
+  document.getElementById('hbClose').onclick = closeHandbook;
+  hbMask.onclick = (e) => { if (e.target === hbMask) closeHandbook(); };
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHandbook(); });
+
+  // ===== 起始页接线 =====
+  const landing = document.getElementById('landing');
+  document.body.classList.add('at-home');   // 首次加载显示起始页
+  function enterChat() {
+    landing.classList.add('hide');
+    document.body.classList.remove('at-home');
+    q.focus();
+  }
+  document.getElementById('landAsk').onclick = enterChat;
+  document.getElementById('landBook').onclick = () => { enterChat(); openHandbook(); };
+  document.getElementById('home').onclick = () => {
+    closeHandbook();
+    landing.classList.remove('hide');
+    document.body.classList.add('at-home');
+  };
+</script>
+</body>
+</html>
